@@ -31,7 +31,8 @@ const RAW_RUNTIME_STATE =
           ["@modelcontextprotocol/sdk", "virtual:44015de07e466a1e7d15734ea5ddd4ecc5aa3206d7f671d77eb829a49c2dd1d828cab51cdce74a603ab29ad356f858212861586ce9c87a694764ddfcd8540aad#npm:1.29.0"],\
           ["@types/node", "npm:22.19.19"],\
           ["claude-telegram", "workspace:."],\
-          ["typescript", "patch:typescript@npm%3A5.9.3#optional!builtin<compat/typescript>::version=5.9.3&hash=5786d5"]\
+          ["typescript", "patch:typescript@npm%3A5.9.3#optional!builtin<compat/typescript>::version=5.9.3&hash=5786d5"],\
+          ["zod", "npm:4.4.3"]\
         ],\
         "linkType": "SOFT"\
       }]\
@@ -94,7 +95,8 @@ const RAW_RUNTIME_STATE =
         "packagePeers": [\
           "@cfworker/json-schema",\
           "@types/cfworker__json-schema",\
-          "@types/zod"\
+          "@types/zod",\
+          "zod"\
         ],\
         "linkType": "HARD"\
       }]\
@@ -229,7 +231,8 @@ const RAW_RUNTIME_STATE =
           ["@modelcontextprotocol/sdk", "virtual:44015de07e466a1e7d15734ea5ddd4ecc5aa3206d7f671d77eb829a49c2dd1d828cab51cdce74a603ab29ad356f858212861586ce9c87a694764ddfcd8540aad#npm:1.29.0"],\
           ["@types/node", "npm:22.19.19"],\
           ["claude-telegram", "workspace:."],\
-          ["typescript", "patch:typescript@npm%3A5.9.3#optional!builtin<compat/typescript>::version=5.9.3&hash=5786d5"]\
+          ["typescript", "patch:typescript@npm%3A5.9.3#optional!builtin<compat/typescript>::version=5.9.3&hash=5786d5"],\
+          ["zod", "npm:4.4.3"]\
         ],\
         "linkType": "SOFT"\
       }]\
