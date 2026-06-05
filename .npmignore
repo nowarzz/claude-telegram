@@ -1,0 +1,12 @@
+src/
+docs/
+.env
+.env.example
+.claude/
+.dual-graph/
+.git/
+.yarn/
+.pnp.cjs
+.pnp.loader.mjs
+*.md
+tsconfig.json
