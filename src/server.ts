@@ -3,7 +3,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { readFileSync, writeFileSync, mkdirSync } from "fs";
+import { readFileSync, writeFileSync, mkdirSync, renameSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
 
@@ -218,7 +218,13 @@ function runSetup(): void {
   try {
     const raw = readFileSync(settingsPath, "utf-8");
     settings = JSON.parse(raw);
-  } catch {
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
+      console.error(
+        "Error: Could not parse ~/.claude/settings.json. Please verify the file is valid JSON. Aborting setup."
+      );
+      process.exit(1);
+    }
     // File doesn't exist yet — start fresh
   }
 
@@ -274,7 +280,9 @@ function runSetup(): void {
     // Directory may already exist
   }
 
-  writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+  const tmpPath = join(settingsDir, ".settings.json.tmp");
+  writeFileSync(tmpPath, JSON.stringify(settings, null, 2) + "\n");
+  renameSync(tmpPath, settingsPath);
 
   console.log("✅ Stop hook added to ~/.claude/settings.json");
   console.log(
