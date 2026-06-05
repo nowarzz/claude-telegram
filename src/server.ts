@@ -250,7 +250,30 @@ function runSetup(): void {
     hooks.Stop = [];
   }
 
-  // Check if our hook is already registered
+  // Remove old prompt-type hooks from previous versions
+  const before = hooks.Stop.length;
+  hooks.Stop = hooks.Stop.filter(
+    (entry) =>
+      !(
+        typeof entry === "object" &&
+        entry !== null &&
+        "hooks" in entry &&
+        Array.isArray((entry as { hooks: unknown[] }).hooks) &&
+        (entry as { hooks: unknown[] }).hooks.some(
+          (h) =>
+            typeof h === "object" &&
+            h !== null &&
+            "prompt" in h &&
+            typeof (h as { prompt: string }).prompt === "string" &&
+            (h as { prompt: string }).prompt.includes(
+              "send_telegram_notification"
+            )
+        )
+      )
+  );
+  const removedOld = hooks.Stop.length < before;
+
+  // Check if our command hook is already registered
   const alreadyExists = hooks.Stop.some(
     (entry) =>
       typeof entry === "object" &&
@@ -267,21 +290,23 @@ function runSetup(): void {
       )
   );
 
-  if (alreadyExists) {
+  if (alreadyExists && !removedOld) {
     console.log("✅ Stop hook already registered in ~/.claude/settings.json");
     return;
   }
 
-  hooks.Stop.push({
-    matcher: "*",
-    hooks: [
-      {
-        type: "command",
-        command: "npx -y claude-telegram notify",
-        timeout: 30,
-      },
-    ],
-  });
+  if (!alreadyExists) {
+    hooks.Stop.push({
+      matcher: "*",
+      hooks: [
+        {
+          type: "command",
+          command: "npx -y claude-telegram notify",
+          timeout: 30,
+        },
+      ],
+    });
+  }
 
   settings.hooks = hooks;
 
