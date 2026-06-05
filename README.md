@@ -2,7 +2,7 @@
 
 Send Telegram notifications when Claude Code sessions complete.
 
-## Setup
+## Install
 
 ### 1. Create a Telegram bot
 
@@ -17,59 +17,24 @@ Send Telegram notifications when Claude Code sessions complete.
   Send a message in the group, then refresh — the `chat.id` field is your chat ID (usually a negative number for groups).
 - **For personal notifications:** Send `/start` to your bot, then use the same `getUpdates` URL.
 
-### 3. Install and build
+### 3. Add the MCP server
 
 ```bash
-git clone <repo-url> claude-telegram
-cd claude-telegram
-yarn install
-yarn build
+claude mcp add telegram -s user \
+  -e TELEGRAM_BOT_TOKEN=123456:ABC-DEF \
+  -e TELEGRAM_CHAT_ID=-1001234567890 \
+  -- npx -y claude-telegram
 ```
 
-### 4. Configure environment
+### 4. Setup the Stop hook
 
 ```bash
-cp .env.example .env
-# Edit .env with your bot token and chat ID
+npx -y claude-telegram setup
 ```
 
-### 5. Register with Claude Code
+This adds the notification hook to `~/.claude/settings.json`. It's idempotent — safe to run multiple times.
 
-Add to `~/.claude/settings.json` (global, works for all projects) or `.claude/settings.json` (per-project):
-
-```json
-{
-  "hooks": {
-    "Stop": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "prompt",
-            "prompt": "Before stopping, summarize what was accomplished in this session and call the send_telegram_notification MCP tool with: summary (concise task summary), workspace_path (current working directory), and instance_title (a descriptive name for this Claude session based on what was worked on)."
-          }
-        ]
-      }
-    ]
-  },
-  "mcpServers": {
-    "telegram": {
-      "command": "node",
-      "args": ["/absolute/path/to/claude-telegram/dist/server.js"],
-      "env": {
-        "TELEGRAM_BOT_TOKEN": "${TELEGRAM_BOT_TOKEN}",
-        "TELEGRAM_CHAT_ID": "${TELEGRAM_CHAT_ID}"
-      }
-    }
-  }
-}
-```
-
-Replace `/absolute/path/to/claude-telegram` with the actual path to this repo on your machine.
-
-Make sure `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set in your shell environment (or sourced from `.env` via your shell profile).
-
-### 6. Done
+### 5. Done
 
 Next time Claude Code finishes a session, you'll get a Telegram notification like:
 
@@ -82,3 +47,28 @@ Next time Claude Code finishes a session, you'll get a Telegram notification lik
 Added JWT-based authentication with login and signup endpoints.
 Created auth middleware for protected routes. All tests passing.
 ```
+
+## Development
+
+```bash
+git clone <repo-url> claude-telegram
+cd claude-telegram
+yarn install
+yarn build
+```
+
+### Running locally
+
+```bash
+yarn start              # Run MCP server
+yarn node dist/server.js setup   # Run setup command
+```
+
+## Publishing
+
+```bash
+yarn build
+npm publish
+```
+
+The `prepublishOnly` script ensures the build is fresh. Only `dist/` and `package.json` are included in the package.
