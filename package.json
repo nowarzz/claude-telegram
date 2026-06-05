@@ -1,12 +1,24 @@
 {
   "name": "claude-telegram",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Telegram notification MCP server for Claude Code",
   "main": "dist/server.js",
+  "bin": "dist/server.js",
+  "files": [
+    "dist/"
+  ],
   "scripts": {
     "build": "tsc",
+    "prepublishOnly": "yarn build",
     "start": "node dist/server.js"
   },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "mcp",
+    "telegram",
+    "notifications"
+  ],
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",
     "zod": "^4.4.3"

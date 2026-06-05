@@ -158,6 +158,8 @@ __metadata:
     "@types/node": "npm:^22.0.0"
     typescript: "npm:^5.8.0"
     zod: "npm:^4.4.3"
+  bin:
+    claude-telegram: dist/server.js
   languageName: unknown
   linkType: soft
 
