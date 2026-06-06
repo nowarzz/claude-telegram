@@ -18,9 +18,9 @@ The package provides two entry points:
 
 | Command | Purpose |
 |---|---|
-| `claude-telegram` | MCP server (stdio transport) — for manual tool calls |
-| `claude-telegram setup` | Registers the Stop hook in `~/.claude/settings.json` |
-| `claude-telegram notify` | Called by the Stop hook to send the notification |
+| `@nowarzz/claude-telegram` | MCP server (stdio transport) — for manual tool calls |
+| `@nowarzz/claude-telegram setup` | Registers the Stop hook in `~/.claude/settings.json` |
+| `@nowarzz/claude-telegram notify` | Called by the Stop hook to send the notification |
 
 ## Install (for users)
 
@@ -48,7 +48,7 @@ The package provides two entry points:
 claude mcp add telegram -s user \
   -e TELEGRAM_BOT_TOKEN=123456:ABC-DEF \
   -e TELEGRAM_CHAT_ID=-1001234567890 \
-  -- npx -y claude-telegram
+  -- npx -y @nowarzz/claude-telegram
 ```
 
 This registers the MCP server in Claude Code's config. The `-s user` flag makes it available globally across all projects. The `-e` flags pass your credentials.
@@ -56,7 +56,7 @@ This registers the MCP server in Claude Code's config. The `-s user` flag makes 
 ### Step 4: Setup the Stop hook
 
 ```bash
-npx -y claude-telegram setup
+npx -y @nowarzz/claude-telegram setup
 ```
 
 This adds the notification hook to `~/.claude/settings.json`. It's idempotent — safe to run multiple times. It also cleans up old prompt-type hooks from previous versions.
@@ -85,8 +85,8 @@ Created auth middleware for protected routes. All tests passing.
 ### Setup
 
 ```bash
-git clone <repo-url> claude-telegram
-cd claude-telegram
+git clone <repo-url> @nowarzz/claude-telegram
+cd @nowarzz/claude-telegram
 yarn install
 yarn build
 ```

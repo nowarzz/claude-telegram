@@ -10,8 +10,6 @@ import { homedir } from "os";
 
 // ── Constants ─────────────────────────────────────────────────────────
 
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 const TELEGRAM_API_BASE = "https://api.telegram.org";
 const MAX_MESSAGE_LENGTH = 4096;
 
@@ -31,9 +29,9 @@ Install:
   claude mcp add telegram -s user \\
     -e TELEGRAM_BOT_TOKEN=<token> \\
     -e TELEGRAM_CHAT_ID=<chat-id> \\
-    -- npx -y claude-telegram
+    -- npx -y @nowarzz/claude-telegram@latest
 
-  npx -y claude-telegram setup
+  npx -y @nowarzz/claude-telegram@latest setup
 `);
   process.exit(0);
 }
@@ -121,7 +119,8 @@ function runSetup(): void {
           h !== null &&
           "command" in h &&
           typeof (h as { command: string }).command === "string" &&
-          (h as { command: string }).command.includes("claude-telegram notify")
+          (h as { command: string }).command.includes("claude-telegram") &&
+              (h as { command: string }).command.includes("notify")
       )
   );
 
@@ -136,7 +135,7 @@ function runSetup(): void {
       hooks: [
         {
           type: "command",
-          command: "npx -y claude-telegram notify",
+          command: "npx -y @nowarzz/claude-telegram@latest notify",
           timeout: 30,
         },
       ],
@@ -173,17 +172,73 @@ interface TranscriptEntry {
   };
 }
 
-async function runNotify(): Promise<void> {
-  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
-    console.error(
-      "claude-telegram: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID must be set"
-    );
-    process.exit(1);
+/**
+ * Resolve Telegram credentials:
+ * 1. Check process.env (set by MCP server transport or shell)
+ * 2. Fall back to MCP server config in ~/.claude/settings.json or project-level settings
+ *
+ * The Stop hook runs as a separate process — it does NOT inherit the MCP
+ * server's env vars. So we read them from the MCP server config as fallback.
+ */
+function resolveCredentials(
+  workspacePath?: string
+): { token: string; chatId: string } | null {
+  const envToken = process.env.TELEGRAM_BOT_TOKEN;
+  const envChatId = process.env.TELEGRAM_CHAT_ID;
+  if (envToken && envChatId) {
+    return { token: envToken, chatId: envChatId };
   }
 
+  // Try reading from MCP server config in settings files.
+  // Claude Code stores MCP configs at:
+  //   ~/.claude.json                    (user-level, primary location)
+  //   ~/.claude/settings.json           (user-level, alternative)
+  //   <project>/.claude/settings.json   (project-level)
+  //   <project>/.claude/settings.local.json (project-local)
+  const settingsPaths = [
+    join(homedir(), ".claude.json"),
+    join(homedir(), ".claude", "settings.json"),
+  ];
+  if (workspacePath) {
+    settingsPaths.push(
+      join(workspacePath, ".claude", "settings.json"),
+      join(workspacePath, ".claude", "settings.local.json")
+    );
+  }
+
+  for (const sp of settingsPaths) {
+    try {
+      const raw = readFileSync(sp, "utf-8");
+      const settings = JSON.parse(raw);
+      const mcpServers = (settings as Record<string, unknown>)
+        .mcpServers as Record<string, { env?: Record<string, string> }> | undefined;
+      if (mcpServers?.telegram?.env) {
+        const cfgToken = mcpServers.telegram.env.TELEGRAM_BOT_TOKEN;
+        const cfgChatId = mcpServers.telegram.env.TELEGRAM_CHAT_ID;
+        if (cfgToken && cfgChatId) {
+          return { token: cfgToken, chatId: cfgChatId };
+        }
+      }
+    } catch {
+      // File doesn't exist or isn't valid JSON — skip
+    }
+  }
+
+  return null;
+}
+
+async function runNotify(): Promise<void> {
   const input = await readStdinJson();
   const transcriptPath = input.transcript_path;
   const workspacePath = input.cwd || process.cwd();
+
+  const creds = resolveCredentials(workspacePath);
+  if (!creds) {
+    console.error(
+      "claude-telegram: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID must be set (via env vars or MCP server config)"
+    );
+    process.exit(1);
+  }
 
   if (!transcriptPath) {
     console.error("claude-telegram: No transcript_path in hook input");
@@ -244,11 +299,11 @@ async function runNotify(): Promise<void> {
   }
 
   try {
-    const url = `${TELEGRAM_API_BASE}/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
+    const url = `${TELEGRAM_API_BASE}/bot${creds.token}/sendMessage`;
     const response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: message }),
+      body: JSON.stringify({ chat_id: creds.chatId, text: message }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {

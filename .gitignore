@@ -5,3 +5,5 @@ dist/
 .pnp.cjs
 .pnp.loader.mjs
 .dual-graph/
+.yarnrc.yml
+package-lock.json
