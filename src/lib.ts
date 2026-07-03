@@ -60,9 +60,11 @@ export function parseTranscript(raw: string): ParsedTranscript {
 export interface HookInput {
   transcript_path?: string;
   cwd?: string;
-  hook_event_name?: string; // "Stop" | "Notification" | ...
+  hook_event_name?: string; // "Stop" | "Notification" | "PreToolUse" | ...
   notification_type?: string; // "permission_prompt" | "idle_prompt" | ...
   message?: string;
+  tool_name?: string; // PreToolUse: e.g. "AskUserQuestion"
+  tool_input?: unknown; // PreToolUse: the tool's input
 }
 
 /** Truncate to Telegram's 4096-char limit, marking truncation. */
@@ -104,6 +106,40 @@ export function formatGenericNotificationMessage(
   );
 }
 
+/**
+ * Extract a human-readable summary of an AskUserQuestion tool_input.
+ * Returns the first question's text, with "(+N more)" when there are several.
+ * Pure; returns "" for anything unrecognized (so the formatter falls back).
+ */
+export function extractQuestionText(toolInput: unknown): string {
+  if (typeof toolInput !== "object" || toolInput === null) return "";
+  const questions = (toolInput as { questions?: unknown }).questions;
+  if (!Array.isArray(questions) || questions.length === 0) return "";
+  const first = questions[0];
+  const q =
+    typeof first === "object" && first !== null
+      ? (first as { question?: unknown }).question
+      : undefined;
+  const text = typeof q === "string" && q.trim() ? q : "";
+  if (questions.length > 1) {
+    return text
+      ? `${text} (+${questions.length - 1} more)`
+      : `(+${questions.length - 1} more questions)`;
+  }
+  return text;
+}
+
+export function formatQuestionMessage(
+  workspace: string,
+  questionText: string
+): string {
+  return (
+    `❓ Claude is asking\n\n` +
+    `📁 Workspace: ${workspace}\n\n` +
+    `📝 ${questionText || "Claude needs your input"}`
+  );
+}
+
 // ── Hook registration (settings.json transform) ─────────────────────────
 
 const NOTIFY_COMMAND = "npx -y @nowarzz/claude-telegram@latest notify";
@@ -117,6 +153,7 @@ export interface EnsureHooksResult {
   settings: Record<string, unknown>;
   stopAdded: boolean;
   notificationAdded: boolean;
+  preToolUseAdded: boolean;
 }
 
 function isOurNotifyBlock(entry: unknown, matcher?: string): boolean {
@@ -133,8 +170,11 @@ function isOurNotifyBlock(entry: unknown, matcher?: string): boolean {
 }
 
 /**
- * Ensure claude-telegram's Stop + Notification(permission_prompt) hooks exist
- * idempotently. Removes old prompt-type Stop hooks from prior versions.
+ * Ensure claude-telegram's hooks exist idempotently:
+ *   - Stop (session/turn end → ✅)
+ *   - Notification:permission_prompt (tool approval → 🔐)
+ *   - PreToolUse:AskUserQuestion (Claude asks a question → ❓)
+ * Removes old prompt-type Stop hooks from prior versions.
  * Pure: data in, data out. Does not mutate the input.
  */
 export function ensureHooks(input: Record<string, unknown>): EnsureHooksResult {
@@ -179,5 +219,16 @@ export function ensureHooks(input: Record<string, unknown>): EnsureHooksResult {
     notificationAdded = true;
   }
 
-  return { settings, stopAdded, notificationAdded };
+  // --- PreToolUse hook (AskUserQuestion) ---
+  if (!Array.isArray(hooks.PreToolUse)) hooks.PreToolUse = [];
+  let preToolUseAdded = false;
+  if (!(hooks.PreToolUse as unknown[]).some((e) => isOurNotifyBlock(e, "AskUserQuestion"))) {
+    (hooks.PreToolUse as HookBlock[]).push({
+      matcher: "AskUserQuestion",
+      hooks: [{ type: "command", command: NOTIFY_COMMAND, timeout: 30 }],
+    });
+    preToolUseAdded = true;
+  }
+
+  return { settings, stopAdded, notificationAdded, preToolUseAdded };
 }

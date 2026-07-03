@@ -6,6 +6,8 @@ import {
   formatStopMessage,
   formatPermissionMessage,
   formatGenericNotificationMessage,
+  formatQuestionMessage,
+  extractQuestionText,
   truncateForTelegram,
   ensureHooks,
 } from "./lib.js";
@@ -77,6 +79,41 @@ describe("formatters", () => {
   });
 });
 
+describe("question helpers", () => {
+  it("extractQuestionText returns the first question text", () => {
+    const toolInput = { questions: [{ question: "Which option?", header: "h", options: [], multiSelect: false }] };
+    assert.equal(extractQuestionText(toolInput), "Which option?");
+  });
+
+  it("extractQuestionText appends (+N more) when multiple questions", () => {
+    const toolInput = { questions: [
+      { question: "Q1", header: "h1", options: [], multiSelect: false },
+      { question: "Q2", header: "h2", options: [], multiSelect: false },
+      { question: "Q3", header: "h3", options: [], multiSelect: false },
+    ] };
+    assert.equal(extractQuestionText(toolInput), "Q1 (+2 more)");
+  });
+
+  it("extractQuestionText returns empty string for non-object / no questions / blank", () => {
+    assert.equal(extractQuestionText(null), "");
+    assert.equal(extractQuestionText(undefined), "");
+    assert.equal(extractQuestionText({}), "");
+    assert.equal(extractQuestionText({ questions: [] }), "");
+    assert.equal(extractQuestionText({ questions: [{ question: "   " }] }), "");
+  });
+
+  it("formatQuestionMessage uses ❓ and the question text", () => {
+    const t = formatQuestionMessage("/ws", "Merge to main?");
+    assert.match(t, /❓ Claude is asking/);
+    assert.match(t, /Merge to main\?/);
+    assert.match(t, /\/ws/);
+  });
+
+  it("formatQuestionMessage falls back when question text is empty", () => {
+    assert.match(formatQuestionMessage("/ws", ""), /Claude needs your input/);
+  });
+});
+
 describe("truncateForTelegram", () => {
   it("passes through text under the limit", () => {
     assert.equal(truncateForTelegram("hi"), "hi");
@@ -91,19 +128,25 @@ describe("truncateForTelegram", () => {
 });
 
 describe("ensureHooks", () => {
-  it("adds Stop + Notification(permission_prompt) hooks to empty settings", () => {
-    const { settings, stopAdded, notificationAdded } = ensureHooks({});
+  it("adds Stop + Notification(permission_prompt) + PreToolUse(AskUserQuestion) hooks to empty settings", () => {
+    const { settings, stopAdded, notificationAdded, preToolUseAdded } = ensureHooks({});
     assert.equal(stopAdded, true);
     assert.equal(notificationAdded, true);
+    assert.equal(preToolUseAdded, true);
 
     const hooks = settings.hooks as Record<string, Array<{ matcher?: string; hooks: Array<{ command: string }> }>>;
     assert.ok(Array.isArray(hooks.Stop));
     assert.ok(Array.isArray(hooks.Notification));
+    assert.ok(Array.isArray(hooks.PreToolUse));
 
     const notif = hooks.Notification[0];
     assert.equal(notif.matcher, "permission_prompt");
     assert.ok(notif.hooks[0].command.includes("claude-telegram"));
     assert.ok(notif.hooks[0].command.includes("notify"));
+
+    const preTool = hooks.PreToolUse[0];
+    assert.equal(preTool.matcher, "AskUserQuestion");
+    assert.ok(preTool.hooks[0].command.includes("notify"));
 
     const stop = hooks.Stop[0];
     assert.ok(stop.hooks[0].command.includes("notify"));
@@ -115,8 +158,10 @@ describe("ensureHooks", () => {
     const hooks = second.settings.hooks as Record<string, unknown[]>;
     assert.equal(hooks.Stop.length, 1);
     assert.equal(hooks.Notification.length, 1);
+    assert.equal(hooks.PreToolUse.length, 1);
     assert.equal(second.stopAdded, false);
     assert.equal(second.notificationAdded, false);
+    assert.equal(second.preToolUseAdded, false);
   });
 
   it("removes old prompt-type Stop hooks referencing send_telegram_notification", () => {

@@ -1,10 +1,10 @@
 # Claude Code Telegram Notifications
 
-Send Telegram notifications when a Claude Code session completes or needs your permission — automatically, via Stop and Notification hooks.
+Send Telegram notifications when a Claude Code session completes, needs your permission, **or asks you a question** — automatically, via Stop, Notification, and PreToolUse hooks.
 
 ## How It Works
 
-Two Claude Code hooks send messages to your Telegram chat, with no manual step:
+Three Claude Code hooks send messages to your Telegram chat, with no manual step:
 
 ```
 Session ends (Stop hook)
@@ -12,6 +12,9 @@ Session ends (Stop hook)
 
 Claude needs tool/permission approval (Notification hook, permission_prompt)
   → Sends the approval request straight to you → 🔐 Permission needed
+
+Claude asks you a question (PreToolUse hook, AskUserQuestion)
+  → Pings you with the question text → ❓ Claude is asking
 
 Other Claude Code notifications (anything that isn't a permission prompt) arrive as a 🔔 "Claude is waiting" message instead.
 ```
@@ -21,8 +24,8 @@ The package provides two entry points:
 | Command | Purpose |
 |---|---|
 | `@nowarzz/claude-telegram` | MCP server (stdio transport) — for manual tool calls |
-| `@nowarzz/claude-telegram setup` | Registers Stop + Notification hooks in `~/.claude/settings.json` |
-| `@nowarzz/claude-telegram notify` | Called by the Stop / Notification hooks to send the notification |
+| `@nowarzz/claude-telegram setup` | Registers Stop + Notification + PreToolUse hooks in `~/.claude/settings.json` |
+| `@nowarzz/claude-telegram notify` | Called by the Stop / Notification / PreToolUse hooks to send the notification |
 
 ## Install (for users)
 
@@ -61,7 +64,7 @@ This registers the MCP server in Claude Code's config. The `-s user` flag makes 
 npx -y @nowarzz/claude-telegram setup
 ```
 
-This adds the Stop and Notification hooks to `~/.claude/settings.json`. It's idempotent — safe to run multiple times. It also cleans up old prompt-type hooks from previous versions.
+This adds the Stop, Notification, and PreToolUse hooks to `~/.claude/settings.json`. It's idempotent — safe to run multiple times. It also cleans up old prompt-type hooks from previous versions.
 
 ### Step 5: Done
 
@@ -85,6 +88,16 @@ When Claude needs to approve a tool, you'll instead get:
 📁 Workspace: /home/dev/my-project
 
 📝 Claude needs your permission to use Bash
+```
+
+When Claude asks you a question (e.g. via `AskUserQuestion`), you'll get:
+
+```
+❓ Claude is asking
+
+📁 Workspace: /home/dev/my-project
+
+📝 Do you want to merge this to the main branch?
 ```
 
 ## Development (for contributors)

@@ -12,6 +12,8 @@ import {
   formatStopMessage,
   formatPermissionMessage,
   formatGenericNotificationMessage,
+  formatQuestionMessage,
+  extractQuestionText,
   truncateForTelegram,
   ensureHooks,
   type HookInput,
@@ -36,6 +38,7 @@ Usage:
 Notifications fire on:
   - Stop             session ends / Claude finishes a turn  (✅ Task Complete)
   - Notification     Claude needs tool/permission approval  (🔐 Permission needed)
+  - PreToolUse       Claude asks you a question              (❓ Claude is asking)
 
 Install:
   claude mcp add telegram -s user \\
@@ -84,7 +87,7 @@ function runSetup(): void {
     }
   }
 
-  const { settings: next, stopAdded, notificationAdded } = ensureHooks(settings);
+  const { settings: next, stopAdded, notificationAdded, preToolUseAdded } = ensureHooks(settings);
 
   try {
     mkdirSync(settingsDir, { recursive: true });
@@ -96,9 +99,9 @@ function runSetup(): void {
   writeFileSync(tmpPath, JSON.stringify(next, null, 2) + "\n");
   renameSync(tmpPath, settingsPath);
 
-  if (stopAdded || notificationAdded) {
+  if (stopAdded || notificationAdded || preToolUseAdded) {
     console.log("✅ claude-telegram hooks added to ~/.claude/settings.json");
-    console.log("   Stop (task complete) + Notification (permission approval).");
+    console.log("   Stop (task complete) + Notification (permission approval) + PreToolUse (questions).");
   } else {
     console.log("✅ claude-telegram hooks already registered in ~/.claude/settings.json");
   }
@@ -201,7 +204,10 @@ async function runNotify(): Promise<void> {
 
   let text: string;
 
-  if (input.hook_event_name === "Notification") {
+  if (input.hook_event_name === "PreToolUse") {
+    // Hook matcher is "AskUserQuestion"; tool_input.questions holds the prompt.
+    text = formatQuestionMessage(workspacePath, extractQuestionText(input.tool_input));
+  } else if (input.hook_event_name === "Notification") {
     // Permission-approval (or other) notifications carry their own message;
     // no transcript parsing needed.
     if (input.notification_type === "permission_prompt") {
