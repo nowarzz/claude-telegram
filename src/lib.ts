@@ -140,6 +140,11 @@ export function formatQuestionMessage(
   );
 }
 
+/** Append a version footer so the recipient can see which version sent the message. */
+export function appendVersionFooter(message: string, version: string): string {
+  return `${message}\n\n📦 claude-telegram v${version || "unknown"}`;
+}
+
 // ── Hook registration (settings.json transform) ─────────────────────────
 
 const NOTIFY_COMMAND = "npx -y @nowarzz/claude-telegram@latest notify";

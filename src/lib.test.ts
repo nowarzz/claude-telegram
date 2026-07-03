@@ -12,6 +12,7 @@ import {
   ensureHooks,
   interpolateEnv,
   findTelegramCreds,
+  appendVersionFooter,
 } from "./lib.js";
 
 describe("parseTranscript", () => {
@@ -120,6 +121,18 @@ describe("question helpers", () => {
 
   it("formatQuestionMessage falls back when question text is empty", () => {
     assert.match(formatQuestionMessage("/ws", ""), /Claude needs your input/);
+  });
+});
+
+describe("appendVersionFooter", () => {
+  it("appends the version footer to a message", () => {
+    const out = appendVersionFooter("hello", "1.4.0");
+    assert.match(out, /hello/);
+    assert.match(out, /📦 claude-telegram v1\.4\.0/);
+  });
+
+  it("shows vunknown when version is empty", () => {
+    assert.match(appendVersionFooter("hi", ""), /📦 claude-telegram vunknown/);
   });
 });
 

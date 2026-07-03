@@ -15,6 +15,7 @@ import {
   formatQuestionMessage,
   extractQuestionText,
   truncateForTelegram,
+  appendVersionFooter,
   ensureHooks,
   type HookInput,
 } from "./lib.js";
@@ -23,6 +24,20 @@ import { resolveCredentials } from "./credentials.js";
 // ── Constants ─────────────────────────────────────────────────────────
 
 const TELEGRAM_API_BASE = "https://api.telegram.org";
+
+/** Package version, read from ../package.json (the published tarball always includes it). */
+function readVersion(): string {
+  try {
+    const pkg = JSON.parse(
+      readFileSync(join(__dirname, "..", "package.json"), "utf-8")
+    ) as { version?: string };
+    return pkg.version ?? "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+const VERSION = readVersion();
 
 const arg = process.argv[2];
 
@@ -178,7 +193,7 @@ async function runNotify(): Promise<void> {
     text = formatStopMessage(instanceTitle, workspacePath, summary);
   }
 
-  text = truncateForTelegram(text);
+  text = truncateForTelegram(appendVersionFooter(text, VERSION));
   await sendTelegram(creds.token, creds.chatId, text);
 }
 
