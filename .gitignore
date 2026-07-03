@@ -7,3 +7,5 @@ dist/
 .dual-graph/
 .yarnrc.yml
 package-lock.json
+*.log
+.superpowers/
