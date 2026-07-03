@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-The next release will be **1.4.0** — on publish, rename this section to `## [1.4.0] - YYYY-MM-DD`.
+## [1.4.0] - 2026-07-03
 
 ### Added
 - **AskUserQuestion notifications**: a `PreToolUse` hook (matcher `AskUserQuestion`) sends a `❓ Claude is asking` message containing the question text. Fixes the case where Claude pauses mid-turn to ask a question — previously no `Stop` or permission event fired, so no ping was sent.
