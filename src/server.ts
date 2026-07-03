@@ -1,9 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { resolveCredentials } from "./credentials.js";
 
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 const TELEGRAM_API_BASE = "https://api.telegram.org";
 const MAX_MESSAGE_LENGTH = 4096;
 
@@ -25,29 +24,15 @@ server.tool(
       .describe("A descriptive name for this Claude session"),
   },
   async ({ summary, workspace_path, instance_title }) => {
-    if (!TELEGRAM_BOT_TOKEN) {
+    const creds = resolveCredentials(workspace_path || process.cwd());
+    if (!creds) {
       return {
         content: [
           {
             type: "text" as const,
             text: JSON.stringify({
               sent: false,
-              error: "TELEGRAM_BOT_TOKEN not configured",
-            }),
-          },
-        ],
-        isError: true,
-      };
-    }
-
-    if (!TELEGRAM_CHAT_ID) {
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: JSON.stringify({
-              sent: false,
-              error: "TELEGRAM_CHAT_ID not configured",
+              error: "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID not configured",
             }),
           },
         ],
@@ -58,12 +43,12 @@ server.tool(
     const message = formatMessage(instance_title, workspace_path, summary);
 
     try {
-      const url = `${TELEGRAM_API_BASE}/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
+      const url = `${TELEGRAM_API_BASE}/bot${creds.token}/sendMessage`;
       const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          chat_id: TELEGRAM_CHAT_ID,
+          chat_id: creds.chatId,
           text: message,
         }),
         signal: AbortSignal.timeout(10_000),

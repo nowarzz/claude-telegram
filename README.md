@@ -53,6 +53,8 @@ claude mcp add telegram -s user \
   -- npx -y @nowarzz/claude-telegram
 ```
 
+You can use any scope (`-s user`, `-s project`, or `-s local`) — the notifier reads credentials from all of them.
+
 This registers the MCP server in Claude Code's config. The `-s user` flag makes it available globally across all projects. The `-e` flags pass your credentials.
 
 ### Step 4: Setup the hooks
