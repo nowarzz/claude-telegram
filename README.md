@@ -2,6 +2,8 @@
 
 Send Telegram notifications when a Claude Code session completes, needs your permission, **or asks you a question** — automatically, via Stop, Notification, and PreToolUse hooks.
 
+📋 See [CHANGELOG.md](./CHANGELOG.md) for the release history.
+
 ## How It Works
 
 Three Claude Code hooks send messages to your Telegram chat, with no manual step:
