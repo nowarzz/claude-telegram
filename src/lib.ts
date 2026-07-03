@@ -103,3 +103,78 @@ export function formatGenericNotificationMessage(
     `📝 ${message || "Claude needs your attention"}`
   );
 }
+
+// ── Hook registration (settings.json transform) ─────────────────────────
+
+const NOTIFY_COMMAND = "npx -y @nowarzz/claude-telegram@latest notify";
+
+interface HookBlock {
+  matcher?: string;
+  hooks: Array<{ type: string; command: string; timeout?: number; prompt?: string }>;
+}
+
+export interface EnsureHooksResult {
+  settings: Record<string, unknown>;
+  stopAdded: boolean;
+  notificationAdded: boolean;
+}
+
+function isOurNotifyBlock(entry: unknown, matcher?: string): boolean {
+  if (typeof entry !== "object" || entry === null) return false;
+  const e = entry as HookBlock;
+  if (!Array.isArray(e.hooks)) return false;
+  if (matcher !== undefined && e.matcher !== matcher) return false;
+  return e.hooks.some(
+    (h) =>
+      typeof h?.command === "string" &&
+      h.command.includes("claude-telegram") &&
+      h.command.includes("notify")
+  );
+}
+
+/**
+ * Ensure claude-telegram's Stop + Notification(permission_prompt) hooks exist
+ * idempotently. Removes old prompt-type Stop hooks from prior versions.
+ * Pure: data in, data out. Does not mutate the input.
+ */
+export function ensureHooks(input: Record<string, unknown>): EnsureHooksResult {
+  const settings: Record<string, unknown> = JSON.parse(JSON.stringify(input));
+  const hooks = (settings.hooks ?? {}) as Record<string, unknown[]>;
+  settings.hooks = hooks;
+
+  // --- Stop hook ---
+  if (!Array.isArray(hooks.Stop)) hooks.Stop = [];
+  hooks.Stop = (hooks.Stop as unknown[]).filter((entry) => {
+    if (typeof entry !== "object" || entry === null) return true;
+    const e = entry as HookBlock;
+    if (!Array.isArray(e.hooks)) return true;
+    const isOldPrompt = e.hooks.some(
+      (h) =>
+        typeof h?.prompt === "string" &&
+        h.prompt.includes("send_telegram_notification")
+    );
+    return !isOldPrompt;
+  });
+
+  let stopAdded = false;
+  if (!(hooks.Stop as unknown[]).some((e) => isOurNotifyBlock(e))) {
+    (hooks.Stop as HookBlock[]).push({
+      matcher: "*",
+      hooks: [{ type: "command", command: NOTIFY_COMMAND, timeout: 30 }],
+    });
+    stopAdded = true;
+  }
+
+  // --- Notification hook (permission_prompt) ---
+  if (!Array.isArray(hooks.Notification)) hooks.Notification = [];
+  let notificationAdded = false;
+  if (!(hooks.Notification as unknown[]).some((e) => isOurNotifyBlock(e, "permission_prompt"))) {
+    (hooks.Notification as HookBlock[]).push({
+      matcher: "permission_prompt",
+      hooks: [{ type: "command", command: NOTIFY_COMMAND, timeout: 30 }],
+    });
+    notificationAdded = true;
+  }
+
+  return { settings, stopAdded, notificationAdded };
+}

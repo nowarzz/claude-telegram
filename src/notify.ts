@@ -13,6 +13,7 @@ import {
   formatPermissionMessage,
   formatGenericNotificationMessage,
   truncateForTelegram,
+  ensureHooks,
   type HookInput,
 } from "./lib.js";
 
@@ -67,7 +68,6 @@ function runSetup(): void {
   const settingsPath = join(settingsDir, "settings.json");
 
   let settings: Record<string, unknown> = {};
-
   try {
     const raw = readFileSync(settingsPath, "utf-8");
     settings = JSON.parse(raw);
@@ -80,76 +80,7 @@ function runSetup(): void {
     }
   }
 
-  if (!settings.hooks || typeof settings.hooks !== "object") {
-    settings.hooks = {};
-  }
-
-  const hooks = settings.hooks as Record<string, unknown[]>;
-
-  if (!Array.isArray(hooks.Stop)) {
-    hooks.Stop = [];
-  }
-
-  // Remove old prompt-type hooks from previous versions
-  const before = hooks.Stop.length;
-  hooks.Stop = hooks.Stop.filter(
-    (entry) =>
-      !(
-        typeof entry === "object" &&
-        entry !== null &&
-        "hooks" in entry &&
-        Array.isArray((entry as { hooks: unknown[] }).hooks) &&
-        (entry as { hooks: unknown[] }).hooks.some(
-          (h) =>
-            typeof h === "object" &&
-            h !== null &&
-            "prompt" in h &&
-            typeof (h as { prompt: string }).prompt === "string" &&
-            (h as { prompt: string }).prompt.includes(
-              "send_telegram_notification"
-            )
-        )
-      )
-  );
-  const removedOld = hooks.Stop.length < before;
-
-  // Check if our command hook is already registered
-  const alreadyExists = hooks.Stop.some(
-    (entry) =>
-      typeof entry === "object" &&
-      entry !== null &&
-      "hooks" in entry &&
-      Array.isArray((entry as { hooks: unknown[] }).hooks) &&
-      (entry as { hooks: unknown[] }).hooks.some(
-        (h) =>
-          typeof h === "object" &&
-          h !== null &&
-          "command" in h &&
-          typeof (h as { command: string }).command === "string" &&
-          (h as { command: string }).command.includes("claude-telegram") &&
-              (h as { command: string }).command.includes("notify")
-      )
-  );
-
-  if (alreadyExists && !removedOld) {
-    console.log("✅ Stop hook already registered in ~/.claude/settings.json");
-    return;
-  }
-
-  if (!alreadyExists) {
-    hooks.Stop.push({
-      matcher: "*",
-      hooks: [
-        {
-          type: "command",
-          command: "npx -y @nowarzz/claude-telegram@latest notify",
-          timeout: 30,
-        },
-      ],
-    });
-  }
-
-  settings.hooks = hooks;
+  const { settings: next, stopAdded, notificationAdded } = ensureHooks(settings);
 
   try {
     mkdirSync(settingsDir, { recursive: true });
@@ -158,13 +89,15 @@ function runSetup(): void {
   }
 
   const tmpPath = join(settingsDir, ".settings.json.tmp");
-  writeFileSync(tmpPath, JSON.stringify(settings, null, 2) + "\n");
+  writeFileSync(tmpPath, JSON.stringify(next, null, 2) + "\n");
   renameSync(tmpPath, settingsPath);
 
-  console.log("✅ Stop hook added to ~/.claude/settings.json");
-  console.log(
-    "   Notifications will fire automatically when Claude Code sessions end."
-  );
+  if (stopAdded || notificationAdded) {
+    console.log("✅ claude-telegram hooks added to ~/.claude/settings.json");
+    console.log("   Stop (task complete) + Notification (permission approval).");
+  } else {
+    console.log("✅ claude-telegram hooks already registered in ~/.claude/settings.json");
+  }
 }
 
 // ── Notify command (command hook) ─────────────────────────────────────

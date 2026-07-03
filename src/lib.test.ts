@@ -7,6 +7,7 @@ import {
   formatPermissionMessage,
   formatGenericNotificationMessage,
   truncateForTelegram,
+  ensureHooks,
 } from "./lib.js";
 
 describe("parseTranscript", () => {
@@ -86,5 +87,74 @@ describe("truncateForTelegram", () => {
     const out = truncateForTelegram(long);
     assert.equal(out.length, MAX_MESSAGE_LENGTH);
     assert.ok(out.endsWith("[truncated]"));
+  });
+});
+
+describe("ensureHooks", () => {
+  it("adds Stop + Notification(permission_prompt) hooks to empty settings", () => {
+    const { settings, stopAdded, notificationAdded } = ensureHooks({});
+    assert.equal(stopAdded, true);
+    assert.equal(notificationAdded, true);
+
+    const hooks = settings.hooks as Record<string, Array<{ matcher?: string; hooks: Array<{ command: string }> }>>;
+    assert.ok(Array.isArray(hooks.Stop));
+    assert.ok(Array.isArray(hooks.Notification));
+
+    const notif = hooks.Notification[0];
+    assert.equal(notif.matcher, "permission_prompt");
+    assert.ok(notif.hooks[0].command.includes("claude-telegram"));
+    assert.ok(notif.hooks[0].command.includes("notify"));
+
+    const stop = hooks.Stop[0];
+    assert.ok(stop.hooks[0].command.includes("notify"));
+  });
+
+  it("is idempotent — no duplicates on second run", () => {
+    const first = ensureHooks({}).settings;
+    const second = ensureHooks(first);
+    const hooks = second.settings.hooks as Record<string, unknown[]>;
+    assert.equal(hooks.Stop.length, 1);
+    assert.equal(hooks.Notification.length, 1);
+    assert.equal(second.stopAdded, false);
+    assert.equal(second.notificationAdded, false);
+  });
+
+  it("removes old prompt-type Stop hooks referencing send_telegram_notification", () => {
+    const input = {
+      hooks: {
+        Stop: [
+          {
+            matcher: "*",
+            hooks: [{ type: "prompt", prompt: "call the send_telegram_notification tool" }],
+          },
+        ],
+      },
+    };
+    const { settings } = ensureHooks(input);
+    const stop = (settings.hooks as Record<string, unknown[]>).Stop as Array<{
+      hooks: Array<{ prompt?: string; command?: string }>;
+    }>;
+    assert.equal(stop.length, 1);
+    assert.equal(stop[0].hooks[0].prompt, undefined);
+    assert.ok(stop[0].hooks[0].command?.includes("notify"));
+  });
+
+  it("preserves an existing non-telegram Notification hook", () => {
+    const input = {
+      hooks: {
+        Notification: [
+          { matcher: "idle_prompt", hooks: [{ type: "command", command: "echo idle" }] },
+        ],
+      },
+    };
+    const { settings } = ensureHooks(input);
+    const notif = (settings.hooks as Record<string, unknown[]>).Notification;
+    assert.equal(notif.length, 2);
+  });
+
+  it("does not mutate the input object", () => {
+    const input: Record<string, unknown> = {};
+    ensureHooks(input);
+    assert.deepEqual(input, {});
   });
 });
