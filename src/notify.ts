@@ -7,7 +7,14 @@
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
-import { parseTranscript, MAX_MESSAGE_LENGTH } from "./lib.js";
+import {
+  parseTranscript,
+  formatStopMessage,
+  formatPermissionMessage,
+  formatGenericNotificationMessage,
+  truncateForTelegram,
+  type HookInput,
+} from "./lib.js";
 
 // ── Constants ─────────────────────────────────────────────────────────
 
@@ -217,49 +224,17 @@ function resolveCredentials(
   return null;
 }
 
-async function runNotify(): Promise<void> {
-  const input = await readStdinJson();
-  const transcriptPath = input.transcript_path;
-  const workspacePath = input.cwd || process.cwd();
-
-  const creds = resolveCredentials(workspacePath);
-  if (!creds) {
-    console.error(
-      "claude-telegram: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID must be set (via env vars or MCP server config)"
-    );
-    process.exit(1);
-  }
-
-  if (!transcriptPath) {
-    console.error("claude-telegram: No transcript_path in hook input");
-    process.exit(1);
-  }
-
-  let transcript: string;
+async function sendTelegram(
+  token: string,
+  chatId: string,
+  text: string
+): Promise<void> {
   try {
-    transcript = readFileSync(transcriptPath, "utf-8");
-  } catch {
-    console.error("claude-telegram: Could not read transcript file");
-    process.exit(1);
-  }
-
-  const { instanceTitle, summary } = parseTranscript(transcript);
-
-  let message =
-    `✅ Task Complete: ${instanceTitle}\n\n` +
-    `📁 Workspace: ${workspacePath}\n\n` +
-    `📝 Summary:\n${summary}`;
-
-  if (message.length > MAX_MESSAGE_LENGTH) {
-    message = message.substring(0, MAX_MESSAGE_LENGTH - 12) + "\n[truncated]";
-  }
-
-  try {
-    const url = `${TELEGRAM_API_BASE}/bot${creds.token}/sendMessage`;
+    const url = `${TELEGRAM_API_BASE}/bot${token}/sendMessage`;
     const response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: creds.chatId, text: message }),
+      body: JSON.stringify({ chat_id: chatId, text }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
@@ -275,7 +250,50 @@ async function runNotify(): Promise<void> {
   }
 }
 
-function readStdinJson(): Promise<{ transcript_path?: string; cwd?: string }> {
+async function runNotify(): Promise<void> {
+  const input = await readStdinJson();
+  const workspacePath = input.cwd || process.cwd();
+
+  const creds = resolveCredentials(workspacePath);
+  if (!creds) {
+    console.error(
+      "claude-telegram: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID must be set (via env vars or MCP server config)"
+    );
+    process.exit(1);
+  }
+
+  let text: string;
+
+  if (input.hook_event_name === "Notification") {
+    // Permission-approval (or other) notifications carry their own message;
+    // no transcript parsing needed.
+    if (input.notification_type === "permission_prompt") {
+      text = formatPermissionMessage(workspacePath, input.message ?? "");
+    } else {
+      text = formatGenericNotificationMessage(workspacePath, input.message ?? "");
+    }
+  } else {
+    // Stop event (default).
+    if (!input.transcript_path) {
+      console.error("claude-telegram: No transcript_path in hook input");
+      process.exit(1);
+    }
+    let transcript: string;
+    try {
+      transcript = readFileSync(input.transcript_path, "utf-8");
+    } catch {
+      console.error("claude-telegram: Could not read transcript file");
+      process.exit(1);
+    }
+    const { instanceTitle, summary } = parseTranscript(transcript);
+    text = formatStopMessage(instanceTitle, workspacePath, summary);
+  }
+
+  text = truncateForTelegram(text);
+  await sendTelegram(creds.token, creds.chatId, text);
+}
+
+function readStdinJson(): Promise<HookInput> {
   return new Promise((resolve) => {
     let data = "";
     process.stdin.setEncoding("utf-8");

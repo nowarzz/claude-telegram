@@ -56,3 +56,50 @@ export function parseTranscript(raw: string): ParsedTranscript {
 
   return { instanceTitle, summary };
 }
+
+export interface HookInput {
+  transcript_path?: string;
+  cwd?: string;
+  hook_event_name?: string; // "Stop" | "Notification" | ...
+  notification_type?: string; // "permission_prompt" | "idle_prompt" | ...
+  message?: string;
+}
+
+/** Truncate to Telegram's 4096-char limit, marking truncation. */
+export function truncateForTelegram(text: string): string {
+  if (text.length > MAX_MESSAGE_LENGTH) {
+    return text.substring(0, MAX_MESSAGE_LENGTH - 12) + "\n[truncated]";
+  }
+  return text;
+}
+
+export function formatStopMessage(
+  instanceTitle: string,
+  workspace: string,
+  summary: string
+): string {
+  return (
+    `✅ Task Complete: ${instanceTitle}\n\n` +
+    `📁 Workspace: ${workspace}\n\n` +
+    `📝 Summary:\n${summary}`
+  );
+}
+
+export function formatPermissionMessage(workspace: string, message: string): string {
+  return (
+    `🔐 Permission needed\n\n` +
+    `📁 Workspace: ${workspace}\n\n` +
+    `📝 ${message || "Claude is waiting for your approval"}`
+  );
+}
+
+export function formatGenericNotificationMessage(
+  workspace: string,
+  message: string
+): string {
+  return (
+    `🔔 Claude is waiting\n\n` +
+    `📁 Workspace: ${workspace}\n\n` +
+    `📝 ${message || "Claude needs your attention"}`
+  );
+}

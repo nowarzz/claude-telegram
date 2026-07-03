@@ -1,6 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { parseTranscript, MAX_MESSAGE_LENGTH } from "./lib.js";
+import {
+  parseTranscript,
+  MAX_MESSAGE_LENGTH,
+  formatStopMessage,
+  formatPermissionMessage,
+  formatGenericNotificationMessage,
+  truncateForTelegram,
+} from "./lib.js";
 
 describe("parseTranscript", () => {
   it("uses ai-title for instanceTitle", () => {
@@ -36,5 +43,48 @@ describe("parseTranscript", () => {
 
   it("exposes MAX_MESSAGE_LENGTH as 4096", () => {
     assert.equal(MAX_MESSAGE_LENGTH, 4096);
+  });
+});
+
+describe("formatters", () => {
+  it("formatStopMessage includes marker, title, workspace, summary", () => {
+    const t = formatStopMessage("Implement auth", "/home/dev/proj", "Added JWT login.");
+    assert.match(t, /✅ Task Complete: Implement auth/);
+    assert.match(t, /\/home\/dev\/proj/);
+    assert.match(t, /Added JWT login\./);
+  });
+
+  it("formatPermissionMessage uses 🔐 and the payload message", () => {
+    const t = formatPermissionMessage("/ws", "Claude needs your permission to use Bash");
+    assert.match(t, /🔐 Permission needed/);
+    assert.match(t, /Claude needs your permission to use Bash/);
+    assert.match(t, /\/ws/);
+  });
+
+  it("formatPermissionMessage falls back when message is empty", () => {
+    assert.match(formatPermissionMessage("/ws", ""), /Claude is waiting for your approval/);
+  });
+
+  it("formatGenericNotificationMessage uses 🔔 and the payload message", () => {
+    const t = formatGenericNotificationMessage("/ws", "idle");
+    assert.match(t, /🔔 Claude is waiting/);
+    assert.match(t, /idle/);
+  });
+
+  it("formatGenericNotificationMessage falls back when message is empty", () => {
+    assert.match(formatGenericNotificationMessage("/ws", ""), /Claude needs your attention/);
+  });
+});
+
+describe("truncateForTelegram", () => {
+  it("passes through text under the limit", () => {
+    assert.equal(truncateForTelegram("hi"), "hi");
+  });
+
+  it("truncates overlong text to MAX_MESSAGE_LENGTH with a marker", () => {
+    const long = "a".repeat(MAX_MESSAGE_LENGTH + 100);
+    const out = truncateForTelegram(long);
+    assert.equal(out.length, MAX_MESSAGE_LENGTH);
+    assert.ok(out.endsWith("[truncated]"));
   });
 });
