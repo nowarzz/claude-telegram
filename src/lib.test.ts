@@ -94,6 +94,13 @@ describe("question helpers", () => {
     assert.equal(extractQuestionText(toolInput), "Q1 (+2 more)");
   });
 
+  it("extractQuestionText: multiple questions but first blank -> '(+N more questions)'", () => {
+    assert.equal(
+      extractQuestionText({ questions: [{ question: "   " }, { question: "Real Q" }] }),
+      "(+1 more questions)"
+    );
+  });
+
   it("extractQuestionText returns empty string for non-object / no questions / blank", () => {
     assert.equal(extractQuestionText(null), "");
     assert.equal(extractQuestionText(undefined), "");

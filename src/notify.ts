@@ -31,7 +31,7 @@ claude-telegram — Telegram notification MCP server for Claude Code
 
 Usage:
   claude-telegram          Run as MCP server (stdio transport)
-  claude-telegram setup    Add Stop + Notification hooks to ~/.claude/settings.json
+  claude-telegram setup    Add Stop + Notification + PreToolUse hooks to ~/.claude/settings.json
   claude-telegram notify   Run by a hook to send a notification
   claude-telegram --help   Show this message
 
