@@ -16,6 +16,7 @@ import {
   ensureHooks,
   type HookInput,
 } from "./lib.js";
+import { resolveCredentials } from "./credentials.js";
 
 // ── Constants ─────────────────────────────────────────────────────────
 
@@ -105,61 +106,6 @@ function runSetup(): void {
 }
 
 // ── Notify command (command hook) ─────────────────────────────────────
-
-/**
- * Resolve Telegram credentials:
- * 1. Check process.env (set by MCP server transport or shell)
- * 2. Fall back to MCP server config in ~/.claude/settings.json or project-level settings
- *
- * The Stop hook runs as a separate process — it does NOT inherit the MCP
- * server's env vars. So we read them from the MCP server config as fallback.
- */
-function resolveCredentials(
-  workspacePath?: string
-): { token: string; chatId: string } | null {
-  const envToken = process.env.TELEGRAM_BOT_TOKEN;
-  const envChatId = process.env.TELEGRAM_CHAT_ID;
-  if (envToken && envChatId) {
-    return { token: envToken, chatId: envChatId };
-  }
-
-  // Try reading from MCP server config in settings files.
-  // Claude Code stores MCP configs at:
-  //   ~/.claude.json                    (user-level, primary location)
-  //   ~/.claude/settings.json           (user-level, alternative)
-  //   <project>/.claude/settings.json   (project-level)
-  //   <project>/.claude/settings.local.json (project-local)
-  const settingsPaths = [
-    join(homedir(), ".claude.json"),
-    join(homedir(), ".claude", "settings.json"),
-  ];
-  if (workspacePath) {
-    settingsPaths.push(
-      join(workspacePath, ".claude", "settings.json"),
-      join(workspacePath, ".claude", "settings.local.json")
-    );
-  }
-
-  for (const sp of settingsPaths) {
-    try {
-      const raw = readFileSync(sp, "utf-8");
-      const settings = JSON.parse(raw);
-      const mcpServers = (settings as Record<string, unknown>)
-        .mcpServers as Record<string, { env?: Record<string, string> }> | undefined;
-      if (mcpServers?.telegram?.env) {
-        const cfgToken = mcpServers.telegram.env.TELEGRAM_BOT_TOKEN;
-        const cfgChatId = mcpServers.telegram.env.TELEGRAM_CHAT_ID;
-        if (cfgToken && cfgChatId) {
-          return { token: cfgToken, chatId: cfgChatId };
-        }
-      }
-    } catch {
-      // File doesn't exist or isn't valid JSON — skip
-    }
-  }
-
-  return null;
-}
 
 async function sendTelegram(
   token: string,

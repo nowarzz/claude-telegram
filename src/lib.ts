@@ -192,7 +192,7 @@ export function interpolateEnv(
   return value.replace(
     /\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g,
     (_match, braced: string | undefined, plain: string | undefined) => {
-      const name = braced ?? plain;
+      const name = braced ?? plain!;
       return env[name] ?? "";
     }
   );
