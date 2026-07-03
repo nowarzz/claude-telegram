@@ -10,6 +10,8 @@ import {
   extractQuestionText,
   truncateForTelegram,
   ensureHooks,
+  interpolateEnv,
+  findTelegramCreds,
 } from "./lib.js";
 
 describe("parseTranscript", () => {
@@ -213,5 +215,90 @@ describe("ensureHooks", () => {
     const snapshot = JSON.parse(JSON.stringify(input));
     ensureHooks(input);
     assert.deepEqual(input, snapshot);
+  });
+});
+
+describe("interpolateEnv", () => {
+  it("passes through a literal with no vars", () => {
+    assert.equal(interpolateEnv("abc:123", {}), "abc:123");
+  });
+
+  it("substitutes ${VAR}", () => {
+    assert.equal(interpolateEnv("bot-${VAR}", { VAR: "x" }), "bot-x");
+  });
+
+  it("substitutes $VAR (unbraced)", () => {
+    assert.equal(interpolateEnv("$VAR-end", { VAR: "y" }), "y-end");
+  });
+
+  it("unknown var -> empty string", () => {
+    assert.equal(interpolateEnv("a${MISSING}b", {}), "ab");
+  });
+});
+
+describe("findTelegramCreds", () => {
+  it("returns null for non-object input", () => {
+    assert.equal(findTelegramCreds(null, {}), null);
+    assert.equal(findTelegramCreds(undefined, {}), null);
+    assert.equal(findTelegramCreds("nope", {}), null);
+  });
+
+  it("finds creds by command + args content (npx @nowarzz/claude-telegram)", () => {
+    const servers = {
+      telegram: {
+        command: "npx",
+        args: ["-y", "@nowarzz/claude-telegram@latest"],
+        env: { TELEGRAM_BOT_TOKEN: "tok", TELEGRAM_CHAT_ID: "chat" },
+      },
+    };
+    assert.deepEqual(findTelegramCreds(servers, {}), { token: "tok", chatId: "chat" });
+  });
+
+  it("is key-name-agnostic: finds under any key when command matches", () => {
+    const servers = {
+      mybot: {
+        command: "node",
+        args: ["/abs/claude-telegram/dist/server.js"],
+        env: { TELEGRAM_BOT_TOKEN: "t", TELEGRAM_CHAT_ID: "c" },
+      },
+    };
+    assert.deepEqual(findTelegramCreds(servers, {}), { token: "t", chatId: "c" });
+  });
+
+  it("does NOT match a server whose command lacks 'claude-telegram', even if key is 'telegram'", () => {
+    const servers = {
+      telegram: { command: "node", args: ["other-package"], env: { TELEGRAM_BOT_TOKEN: "t", TELEGRAM_CHAT_ID: "c" } },
+    };
+    assert.equal(findTelegramCreds(servers, {}), null);
+  });
+
+  it("among several servers, picks the claude-telegram one", () => {
+    const servers = {
+      other: { command: "npx", args: ["unrelated"], env: { TELEGRAM_BOT_TOKEN: "nope", TELEGRAM_CHAT_ID: "nope" } },
+      tg: {
+        command: "npx",
+        args: ["@nowarzz/claude-telegram@latest"],
+        env: { TELEGRAM_BOT_TOKEN: "yes-tok", TELEGRAM_CHAT_ID: "yes-chat" },
+      },
+    };
+    assert.deepEqual(findTelegramCreds(servers, {}), { token: "yes-tok", chatId: "yes-chat" });
+  });
+
+  it("skips a matching server missing one cred, returns null if none have both", () => {
+    const servers = {
+      tg: { command: "claude-telegram", args: [], env: { TELEGRAM_BOT_TOKEN: "only-token" } },
+    };
+    assert.equal(findTelegramCreds(servers, {}), null);
+  });
+
+  it("interpolates ${VAR} in the resolved creds", () => {
+    const servers = {
+      tg: {
+        command: "npx",
+        args: ["@nowarzz/claude-telegram@latest"],
+        env: { TELEGRAM_BOT_TOKEN: "${BOT}", TELEGRAM_CHAT_ID: "$CHAT" },
+      },
+    };
+    assert.deepEqual(findTelegramCreds(servers, { BOT: "b", CHAT: "ch" }), { token: "b", chatId: "ch" });
   });
 });

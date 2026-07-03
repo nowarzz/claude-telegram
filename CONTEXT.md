@@ -1,13 +1,12 @@
 # Project Context
 
-**Current Task:** Shipped permission-approval Telegram notifications — `@nowarzz/claude-telegram@1.3.0` published to npm (verified: tarball contains `dist/lib.js` + `permission_prompt` branch). Branch `feat/permission-notification-hook` kept as-is (not yet merged to main).
+**Current Task:** Problem 1 (multi-scope credential resolution) implemented on `feat/credential-scope-resolution` (`b37411d`, 6 commits over `main`), merge-ready, awaiting your merge/PR decision. Permission-approval hook (earlier this session) is merged to `main` and published as `@nowarzz/claude-telegram@1.3.0`.
 
 **Key Decisions:**
-- Added `Notification` hook (matcher `permission_prompt`) → 🔐 ping when Claude waits for tool approval; `notify` branches on `hook_event_name` (permission 🔐 / other-notification 🔔 / stop ✅).
-- Extracted pure logic into `src/lib.ts` (parseTranscript, formatters, ensureHooks); `notify.ts` is I/O only; `setup` idempotently registers both Stop + Notification hooks at user scope.
-- `resolveCredentials()` deliberately untouched — Problem 1 deferred to a separate spec.
+- Problem 1: `resolveCredentials()` (now in `src/credentials.ts`) reads user/project/local MCP scopes — project via `<ws>/.mcp.json`, local via `~/.claude.json` → `projects[cwd].mcpServers` — used by both `notify.ts` and `server.ts`. Pure `findTelegramCreds` (command-content matching) + `interpolateEnv` in `src/lib.ts`. User scope unchanged (additive). 35/35 tests.
+- Earlier: `Notification` (`permission_prompt`) hook ships 🔐 pings on tool approvals; `notify` branches on `hook_event_name`; pure logic in `src/lib.ts`; `setup` registers both hooks idempotently.
 
 **Next Steps:**
-- Write the Problem 1 spec: `resolveCredentials()` should also read project-scope (`.mcp.json`) + local-scope (`~/.claude.json` → `projects[cwd].mcpServers`) MCP configs.
-- Live-verify `permission_prompt` fires for a real approval (fallback: `PermissionRequest`); install the hook to the real `~/.claude/settings.json` via `claude-telegram setup`.
-- Decide whether to merge `feat/permission-notification-hook` into `main`.
+- Decide: merge `feat/credential-scope-resolution` → `main` (and publish a new version), or keep/PR.
+- Live-verify: `permission_prompt` fires for a real approval (fallback `PermissionRequest`); install hook via `claude-telegram setup`; confirm project/local-scope creds resolve end-to-end.
+- Scratch ledger: `.superpowers/sdd/progress.md` (gitignored).

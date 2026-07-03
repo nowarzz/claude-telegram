@@ -232,3 +232,55 @@ export function ensureHooks(input: Record<string, unknown>): EnsureHooksResult {
 
   return { settings, stopAdded, notificationAdded, preToolUseAdded };
 }
+
+// ── Credential resolution helpers (pure) ───────────────────────────────
+
+/** Interpolate ${VAR} / $VAR references against env. Unknown vars -> "".
+ *  Input domain: real Telegram tokens (digits:alphanum-_) and chat IDs (signed ints)
+ *  never contain `$`, so `$VAR` parsing is safe for these values. */
+export function interpolateEnv(
+  value: string,
+  env: Record<string, string | undefined>
+): string {
+  return value.replace(
+    /\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g,
+    (_match, braced: string | undefined, plain: string | undefined) => {
+      const name = braced ?? plain!;
+      return env[name] ?? "";
+    }
+  );
+}
+
+/**
+ * Given a parsed `mcpServers` object, find the claude-telegram server's creds.
+ * Matches by COMMAND CONTENT (command + space-joined args contains
+ * "claude-telegram"), so it is agnostic to the server's key name. Returns
+ * interpolated creds, or null. Pure: data in, data out.
+ */
+export function findTelegramCreds(
+  mcpServers: unknown,
+  env: Record<string, string | undefined>
+): { token: string; chatId: string } | null {
+  if (typeof mcpServers !== "object" || mcpServers === null) return null;
+  for (const entry of Object.values(mcpServers as Record<string, unknown>)) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const e = entry as {
+      command?: unknown;
+      args?: unknown;
+      env?: Record<string, string>;
+    };
+    const cmd = typeof e.command === "string" ? e.command : "";
+    const argsStr = Array.isArray(e.args) ? e.args.join(" ") : "";
+    if (!`${cmd} ${argsStr}`.includes("claude-telegram")) continue;
+    const serverEnv = e.env ?? {};
+    const token = serverEnv.TELEGRAM_BOT_TOKEN;
+    const chatId = serverEnv.TELEGRAM_CHAT_ID;
+    if (token && chatId) {
+      return {
+        token: interpolateEnv(token, env),
+        chatId: interpolateEnv(chatId, env),
+      };
+    }
+  }
+  return null;
+}
