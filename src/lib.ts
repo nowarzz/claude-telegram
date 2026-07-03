@@ -184,7 +184,9 @@ export function ensureHooks(input: Record<string, unknown>): EnsureHooksResult {
 
 // ── Credential resolution helpers (pure) ───────────────────────────────
 
-/** Interpolate ${VAR} / $VAR references against env. Unknown vars -> "". */
+/** Interpolate ${VAR} / $VAR references against env. Unknown vars -> "".
+ *  Input domain: real Telegram tokens (digits:alphanum-_) and chat IDs (signed ints)
+ *  never contain `$`, so `$VAR` parsing is safe for these values. */
 export function interpolateEnv(
   value: string,
   env: Record<string, string | undefined>

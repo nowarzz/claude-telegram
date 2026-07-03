@@ -23,21 +23,35 @@ function get(obj: unknown, key: string): unknown {
   return (obj as Obj)[key];
 }
 
+export interface ResolveOptions {
+  /** Override HOME (the dir containing `.claude.json` and `.claude/`). Defaults to os.homedir(). */
+  home?: string;
+  /** Override the env used for both env-first resolution and `${VAR}` interpolation. Defaults to process.env. */
+  env?: Record<string, string | undefined>;
+}
+
 /**
  * Resolve Telegram credentials. Precedence (first match wins):
- *   1. process.env
+ *   1. env (process.env or opts.env)
  *   2. local scope  — ~/.claude.json -> projects[<workspacePath>].mcpServers
  *   3. project scope — <workspacePath>/.mcp.json -> mcpServers
  *   4. user scope   — ~/.claude.json -> mcpServers (top-level)
  *   5. ~/.claude/settings.json -> mcpServers
  *   6. <workspacePath>/.claude/settings.json -> mcpServers
  *   7. <workspacePath>/.claude/settings.local.json -> mcpServers
+ *
  * Items 2/3/6/7 require workspacePath. Each unique file is read at most once.
+ *
+ * Note: the legacy <ws>/.claude/settings{,.local}.json files (steps 6-7)
+ * intentionally come AFTER user-scope files (steps 4-5) to preserve the
+ * original probe order for backward compat, even though .mcp.json
+ * (project, step 3) correctly comes before user scope.
  */
 export function resolveCredentials(
-  workspacePath?: string
+  workspacePath?: string,
+  opts: ResolveOptions = {}
 ): { token: string; chatId: string } | null {
-  const env = process.env as Record<string, string | undefined>;
+  const env = opts.env ?? (process.env as Record<string, string | undefined>);
   if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
     return { token: env.TELEGRAM_BOT_TOKEN, chatId: env.TELEGRAM_CHAT_ID };
   }
@@ -48,8 +62,9 @@ export function resolveCredentials(
     return cache.get(p);
   };
 
-  const homeClaudeJson = join(homedir(), ".claude.json");
-  const homeSettings = join(homedir(), ".claude", "settings.json");
+  const home = opts.home ?? homedir();
+  const homeClaudeJson = join(home, ".claude.json");
+  const homeSettings = join(home, ".claude", "settings.json");
 
   // Ordered list of mcpServers objects to probe.
   const sources: unknown[] = [];

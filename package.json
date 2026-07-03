@@ -11,7 +11,7 @@
     "build": "tsc",
     "prepublishOnly": "yarn build",
     "start": "node dist/server.js",
-    "test": "node --import tsx --test src/lib.test.ts"
+    "test": "node --import tsx --test src/**/*.test.ts"
   },
   "keywords": [
     "claude",
