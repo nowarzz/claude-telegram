@@ -7,11 +7,11 @@
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
+import { parseTranscript, MAX_MESSAGE_LENGTH } from "./lib.js";
 
 // ── Constants ─────────────────────────────────────────────────────────
 
 const TELEGRAM_API_BASE = "https://api.telegram.org";
-const MAX_MESSAGE_LENGTH = 4096;
 
 const arg = process.argv[2];
 
@@ -162,16 +162,6 @@ function runSetup(): void {
 
 // ── Notify command (command hook) ─────────────────────────────────────
 
-interface TranscriptEntry {
-  type: string;
-  lastPrompt?: string;
-  aiTitle?: string;
-  message?: {
-    role: string;
-    content?: string | Array<{ type: string; text?: string }>;
-  };
-}
-
 /**
  * Resolve Telegram credentials:
  * 1. Check process.env (set by MCP server transport or shell)
@@ -253,41 +243,7 @@ async function runNotify(): Promise<void> {
     process.exit(1);
   }
 
-  const lines = transcript
-    .split("\n")
-    .filter((line) => line.trim())
-    .map((line) => {
-      try {
-        return JSON.parse(line) as TranscriptEntry;
-      } catch {
-        return null;
-      }
-    })
-    .filter(Boolean) as TranscriptEntry[];
-
-  const titleEntry = lines.find((e) => e.type === "ai-title");
-  const instanceTitle = titleEntry?.aiTitle || "Claude Code Session";
-
-  const lastPromptEntry = lines.find((e) => e.type === "last-prompt");
-  const userPrompt = lastPromptEntry?.lastPrompt || "";
-
-  const assistantTexts: string[] = [];
-  for (const entry of lines) {
-    if (entry.type === "assistant" && entry.message?.content) {
-      const content = entry.message.content;
-      if (Array.isArray(content)) {
-        for (const block of content) {
-          if (block.type === "text" && block.text) {
-            assistantTexts.push(block.text);
-          }
-        }
-      }
-    }
-  }
-
-  const lastAssistantText = assistantTexts[assistantTexts.length - 1] || "";
-  const summary =
-    lastAssistantText.slice(0, 2000) || userPrompt || "Session completed.";
+  const { instanceTitle, summary } = parseTranscript(transcript);
 
   let message =
     `✅ Task Complete: ${instanceTitle}\n\n` +
