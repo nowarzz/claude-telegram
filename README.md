@@ -12,6 +12,8 @@ Session ends (Stop hook)
 
 Claude needs tool/permission approval (Notification hook, permission_prompt)
   → Sends the approval request straight to you → 🔐 Permission needed
+
+Other Claude Code notifications (anything that isn't a permission prompt) arrive as a 🔔 "Claude is waiting" message instead.
 ```
 
 The package provides two entry points:
@@ -19,7 +21,7 @@ The package provides two entry points:
 | Command | Purpose |
 |---|---|
 | `@nowarzz/claude-telegram` | MCP server (stdio transport) — for manual tool calls |
-| `@nowarzz/claude-telegram setup` | Registers the Stop hook in `~/.claude/settings.json` |
+| `@nowarzz/claude-telegram setup` | Registers Stop + Notification hooks in `~/.claude/settings.json` |
 | `@nowarzz/claude-telegram notify` | Called by the Stop / Notification hooks to send the notification |
 
 ## Install (for users)
@@ -169,7 +171,7 @@ The `prepublishOnly` script runs `yarn build` automatically. Only `dist/` and `p
 ```
 dist/notify.js    CLI entry point (bin)
 dist/server.js    MCP server
-dist/lib.js       Pure helpers shared by notify (parsed by notify.js)
+dist/lib.js       Pure helpers imported by notify.js
 package.json      Package metadata
 ```
 

@@ -139,7 +139,10 @@ function isOurNotifyBlock(entry: unknown, matcher?: string): boolean {
  */
 export function ensureHooks(input: Record<string, unknown>): EnsureHooksResult {
   const settings: Record<string, unknown> = JSON.parse(JSON.stringify(input));
-  const hooks = (settings.hooks ?? {}) as Record<string, unknown[]>;
+  const hooks =
+    typeof settings.hooks === "object" && settings.hooks !== null
+      ? (settings.hooks as Record<string, unknown[]>)
+      : {};
   settings.hooks = hooks;
 
   // --- Stop hook ---

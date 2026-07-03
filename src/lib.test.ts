@@ -152,9 +152,14 @@ describe("ensureHooks", () => {
     assert.equal(notif.length, 2);
   });
 
-  it("does not mutate the input object", () => {
-    const input: Record<string, unknown> = {};
+  it("does not mutate the input object (nested)", () => {
+    const input = {
+      hooks: {
+        Stop: [{ matcher: "*", hooks: [{ type: "command", command: "echo x" }] }],
+      },
+    };
+    const snapshot = JSON.parse(JSON.stringify(input));
     ensureHooks(input);
-    assert.deepEqual(input, {});
+    assert.deepEqual(input, snapshot);
   });
 });
