@@ -29,9 +29,13 @@ claude-telegram — Telegram notification MCP server for Claude Code
 
 Usage:
   claude-telegram          Run as MCP server (stdio transport)
-  claude-telegram setup    Add Stop hook to ~/.claude/settings.json
-  claude-telegram notify   Run by Stop hook to send notification
+  claude-telegram setup    Add Stop + Notification hooks to ~/.claude/settings.json
+  claude-telegram notify   Run by a hook to send a notification
   claude-telegram --help   Show this message
+
+Notifications fire on:
+  - Stop             session ends / Claude finishes a turn  (✅ Task Complete)
+  - Notification     Claude needs tool/permission approval  (🔐 Permission needed)
 
 Install:
   claude mcp add telegram -s user \\

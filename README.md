@@ -1,17 +1,17 @@
 # Claude Code Telegram Notifications
 
-Send Telegram notifications when Claude Code sessions complete — automatically, via a Stop hook that fires every time Claude finishes a task.
+Send Telegram notifications when a Claude Code session completes or needs your permission — automatically, via Stop and Notification hooks.
 
 ## How It Works
 
-When a Claude Code session ends, a command-type Stop hook reads the session transcript, extracts a summary, and sends it to your Telegram chat. No manual step needed.
+Two Claude Code hooks send messages to your Telegram chat, with no manual step:
 
 ```
-Claude Code session ends
-  → Stop hook fires (command type)
-  → Reads transcript, extracts session title + summary
-  → Sends notification to Telegram
-  → ✅ You get notified on your phone/desktop
+Session ends (Stop hook)
+  → Reads transcript, extracts title + summary → ✅ Task Complete
+
+Claude needs tool/permission approval (Notification hook, permission_prompt)
+  → Sends the approval request straight to you → 🔐 Permission needed
 ```
 
 The package provides two entry points:
@@ -20,7 +20,7 @@ The package provides two entry points:
 |---|---|
 | `@nowarzz/claude-telegram` | MCP server (stdio transport) — for manual tool calls |
 | `@nowarzz/claude-telegram setup` | Registers the Stop hook in `~/.claude/settings.json` |
-| `@nowarzz/claude-telegram notify` | Called by the Stop hook to send the notification |
+| `@nowarzz/claude-telegram notify` | Called by the Stop / Notification hooks to send the notification |
 
 ## Install (for users)
 
@@ -53,13 +53,13 @@ claude mcp add telegram -s user \
 
 This registers the MCP server in Claude Code's config. The `-s user` flag makes it available globally across all projects. The `-e` flags pass your credentials.
 
-### Step 4: Setup the Stop hook
+### Step 4: Setup the hooks
 
 ```bash
 npx -y @nowarzz/claude-telegram setup
 ```
 
-This adds the notification hook to `~/.claude/settings.json`. It's idempotent — safe to run multiple times. It also cleans up old prompt-type hooks from previous versions.
+This adds the Stop and Notification hooks to `~/.claude/settings.json`. It's idempotent — safe to run multiple times. It also cleans up old prompt-type hooks from previous versions.
 
 ### Step 5: Done
 
@@ -73,6 +73,16 @@ Next time Claude Code finishes a session, you'll get a Telegram notification lik
 📝 Summary:
 Added JWT-based authentication with login and signup endpoints.
 Created auth middleware for protected routes. All tests passing.
+```
+
+When Claude needs to approve a tool, you'll instead get:
+
+```
+🔐 Permission needed
+
+📁 Workspace: /home/dev/my-project
+
+📝 Claude needs your permission to use Bash
 ```
 
 ## Development (for contributors)
@@ -159,6 +169,7 @@ The `prepublishOnly` script runs `yarn build` automatically. Only `dist/` and `p
 ```
 dist/notify.js    CLI entry point (bin)
 dist/server.js    MCP server
+dist/lib.js       Pure helpers shared by notify (parsed by notify.js)
 package.json      Package metadata
 ```
 
